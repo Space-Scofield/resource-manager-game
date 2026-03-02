@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Resource Manager 3D</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            overflow: hidden;
+            background: #1a1a2e;
+            font-family: 'Segoe UI', Arial, sans-serif;
+        }
+        #canvas-container {
+            width: 100vw;
+            height: 100vh;
+        }
+        #ui {
+            position: fixed;
+            top: 20px;
+            left: 20px;
+            background: rgba(0, 0, 0, 0.8);
+            padding: 20px;
+            border-radius: 10px;
+            color: #fff;
+            min-width: 250px;
+        }
+        #ui h1 {
+            font-size: 18px;
+            margin-bottom: 15px;
+            color: #4fc3f7;
+        }
+        .resource-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
+            border-bottom: 1px solid #333;
+        }
+        .resource-item:last-child {
+            border-bottom: none;
+        }
+        .resource-name {
+            font-weight: bold;
+        }
+        .resource-value {
+            color: #4fc3f7;
+        }
+        #controls {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.8);
+            padding: 15px 25px;
+            border-radius: 10px;
+            display: flex;
+            gap: 15px;
+        }
+        button {
+            padding: 10px 20px;
+            font-size: 14px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-weight: bold;
+        }
+        #btn-miner {
+            background: #ff9800;
+            color: white;
+        }
+        #btn-miner:hover {
+            background: #ffb74d;
+        }
+        #btn-farmer {
+            background: #4caf50;
+            color: white;
+        }
+        #btn-farmer:hover {
+            background: #81c784;
+        }
+        #btn-science {
+            background: #9c27b0;
+            color: white;
+        }
+        #btn-science:hover {
+            background: #ba68c8;
+        }
+        #info {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: rgba(0, 0, 0, 0.8);
+            padding: 15px;
+            border-radius: 10px;
+            color: #fff;
+            font-size: 12px;
+        }
+        #info div {
+            margin: 5px 0;
+        }
+    </style>
+</head>
+<body>
+    <div id="canvas-container"></div>
+    
+    <div id="ui">
+        <h1>📊 Recursos</h1>
+        <div class="resource-item">
+            <span class="resource-name">💰 Dinero:</span>
+            <span class="resource-value" id="money">1000</span>
+        </div>
+        <div class="resource-item">
+            <span class="resource-name">⛏️ Minería:</span>
+            <span class="resource-value" id="mining">0</span>
+        </div>
+        <div class="resource-item">
+            <span class="resource-name">🌾 Agricultura:</span>
+            <span class="resource-value" id="farming">0</span>
+        </div>
+        <div class="resource-item">
+            <span class="resource-name">🔬 Ciencia:</span>
+            <span class="resource-value" id="science">0</span>
+        </div>
+        <div class="resource-item">
+            <span class="resource-name">🏭 Industria:</span>
+            <span class="resource-value" id="industry">0</span>
+        </div>
+    </div>
+    
+    <div id="info">
+        <div>👤 Trabajadores: <span id="workers">0</span></div>
+        <div>⏱️ Turno: <span id="turn">1</span></div>
+        <div>🎯 Objetivo: <span id="objective">Minerar 100 recursos</span></div>
+    </div>
+    
+    <div id="controls">
+        <button id="btn-miner">⛏️ Contratar Minero (500)</button>
+        <button id="btn-farmer">🌾 Contratar Agricultor (300)</button>
+        <button id="btn-science">🔬 Contratar Científico (1000)</button>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <script>
+        // Configuración básica
+        let scene, camera, renderer;
+        let player, ground, buildings = {};
+        let resources = {
+            money: 1000,
+            mining: 0,
+            farming: 0,
+            science: 0,
+            industry: 0
+        };
+        let workers = {
+            miner: 0,
+            farmer: 0,
+            scientist: 0
+        };
+        let turn = 1;
+        let target = 100;
+        let targetResource = 'mining';
+        
+        // Colores
+        const COLORS = {
+            ground: 0x4caf50,
+            building: 0x636e72,
+            buildingBase: 0x90a4ae,
+            player: 0xff5722,
+            worker: 0x2196f3
+        };
+
+        function init() {
+            // Escena
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x87ceeb);
+            
+            // Cámara isométrica
+            camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.set(20, 20, 20);
+            camera.lookAt(0, 0, 0);
+            
+            // Renderizador
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            document.getElementById('canvas-container').appendChild(renderer.domElement);
+            
+            // Controles
+            const controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.05;
+            controls.maxPolarAngle = Math.PI / 2.2;
+            controls.minDistance = 10;
+            controls.maxDistance = 50;
+            
+            // Iluminación
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+            scene.add(ambientLight);
+            
+            const directionalLight = new THREE.DirectionalLight(0xffffff, 0.8);
+            directionalLight.position.set(10, 20, 10);
+            directionalLight.castShadow = true;
+            directionalLight.shadow.mapSize.width = 2048;
+            directionalLight.shadow.mapSize.height = 2048;
+            scene.add(directionalLight);
+            
+            // Suelo
+            createGround();
+            
+            // Jugador (muñeco simple)
+            createPlayer();
+            
+            // Eventos
+            window.addEventListener('resize', onWindowResize, false);
+            document.getElementById('btn-miner').addEventListener('click', hireWorker('miner', 500));
+            document.getElementById('btn-farmer').addEventListener('click', hireWorker('farmer', 300));
+            document.getElementById('btn-science').addEventListener('click', hireWorker('scientist', 1000));
+            
+            // Game loop
+            animate();
+        }
+
+        function createGround() {
+            const geometry = new THREE.PlaneGeometry(100, 100);
+            const material = new THREE.MeshStandardMaterial({ 
+                color: COLORS.ground,
+                roughness: 0.8,
+                metalness: 0.2
+            });
+            ground = new THREE.Mesh(geometry, material);
+            ground.rotation.x = -Math.PI / 2;
+            ground.receiveShadow = true;
+            scene.add(ground);
+            
+            // Crear cuadrícula para referencia
+            const gridHelper = new THREE.GridHelper(100, 20, 0x8b4513, 0x8b4513);
+            scene.add(gridHelper);
+        }
+
+        function createPlayer() {
+            player = new THREE.Group();
+            
+            // Cuerpo
+            const bodyGeometry = new THREE.BoxGeometry(0.8, 1.5, 0.8);
+            const bodyMaterial = new THREE.MeshStandardMaterial({ color: COLORS.player });
+            const body = new THREE.Mesh(bodyGeometry, bodyMaterial);
+            body.position.y = 1.5;
+            body.castShadow = true;
+            player.add(body);
+            
+            // Cabeza
+            const headGeometry = new THREE.BoxGeometry(0.6, 0.6, 0.6);
+            const headMaterial = new THREE.MeshStandardMaterial({ color: 0xffccaa });
+            const head = new THREE.Mesh(headGeometry, headMaterial);
+            head.position.y = 2.7;
+            head.castShadow = true;
+            player.add(head);
+            
+            // Brazos
+            const armGeometry = new THREE.BoxGeometry(0.4, 1, 0.4);
+            const leftArm = new THREE.Mesh(armGeometry, bodyMaterial);
+            leftArm.position.set(-0.8, 1.5, 0);
+            leftArm.castShadow = true;
+            player.add(leftArm);
+            
+            const rightArm = new THREE.Mesh(armGeometry, bodyMaterial);
+            rightArm.position.set(0.8, 1.5, 0);
+            rightArm.castShadow = true;
+            player.add(rightArm);
+            
+            // Piernas
+            const legGeometry = new THREE.BoxGeometry(0.4, 1.2, 0.4);
+            const legMaterial = new THREE.MeshStandardMaterial({ color: 0x333333 });
+            const leftLeg = new THREE.Mesh(legGeometry, legMaterial);
+            leftLeg.position.set(-0.4, 0.6, 0);
+            leftLeg.castShadow = true;
+            player.add(leftLeg);
+            
+            const rightLeg = new THREE.Mesh(legGeometry, legMaterial);
+            rightLeg.position.set(0.4, 0.6, 0);
+            rightLeg.castShadow = true;
+            player.add(rightLeg);
+            
+            scene.add(player);
+        }
+
+        function hireWorker(type, cost) {
+            if (resources.money >= cost) {
+                resources.money -= cost;
+                workers[type]++;
+                createBuilding(type);
+                updateUI();
+                return true;
+            }
+            alert('💰 No tienes suficiente dinero!');
+            return false;
+        }
+
+        function createBuilding(type) {
+            let color, name;
+            
+            switch(type) {
+                case 'miner':
+                    color = 0xff9800;
+                    name = 'Mina';
+                    break;
+                case 'farmer':
+                    color = 0x4caf50;
+                    name = 'Granja';
+                    break;
+                case 'scientist':
+                    color = 0x9c27b0;
+                    name = 'Laboratorio';
+                    break;
+            }
+            
+            const geometry = new THREE.BoxGeometry(3, 4, 3);
+            const material = new THREE.MeshStandardMaterial({ color: color });
+            const building = new THREE.Mesh(geometry, material);
+            
+            // Posición isométrica
+            const positions = [
+                { x: -8, z: -8 },
+                { x: 8, z: -8 },
+                { x: -8, z: 8 },
+                { x: 8, z: 8 }
+            ];
+            const pos = positions[type === 'miner' ? 0 : type === 'farmer' ? 1 : 2];
+            
+            building.position.set(pos.x, 2, pos.z);
+            building.castShadow = true;
+            building.receiveShadow = true;
+            
+            // Techo
+            const roofGeometry = new THREE.ConeGeometry(3.5, 1, 4);
+            const roofMaterial = new THREE.MeshStandardMaterial({ color: 0x333333 });
+            const roof = new THREE.Mesh(roofGeometry, roofMaterial);
+            roof.position.y = 4.5;
+            roof.castShadow = true;
+            building.add(roof);
+            
+            // Nombre
+            const labelGeometry = new THREE.PlaneGeometry(2, 1);
+            const labelMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff });
+            const label = new THREE.Mesh(labelGeometry, labelMaterial);
+            label.position.y = 5;
+            label.rotation.x = -Math.PI / 2;
+            label.userData = { name: name };
+            building.add(label);
+            
+            scene.add(building);
+            
+            buildings[type] = building;
+        }
+
+        function updateResources() {
+            resources.mining += workers.miner * 5;
+            resources.farming += workers.farmer * 3;
+            resources.science += workers.scientist * 2;
+            
+            if (resources.mining >= target) {
+                resources.mining = 0;
+                target += 50;
+                document.getElementById('objective').textContent = `Minerar ${target} recursos`;
+            }
+            
+            updateUI();
+        }
+
+        function updateUI() {
+            document.getElementById('money').textContent = resources.money;
+            document.getElementById('mining').textContent = Math.floor(resources.mining);
+            document.getElementById('farming').textContent = Math.floor(resources.farming);
+            document.getElementById('science').textContent = Math.floor(resources.science);
+            document.getElementById('industry').textContent = Math.floor(resources.industry);
+            document.getElementById('workers').textContent:
+            document.getElementById('turn').textContent:
+            turn++;
+        }
+
+        function updateUI() {
+            document.getElementById('money').textContent = resources.money;
+            document.getElementById('mining').textContent = Math.floor(resources.mining);
+            document.getElementById('farming').textContent = Math.floor(resources.farming);
+            document.getElementById('science').textContent = Math.floor(resources.science);
+            document.getElementById('industry').textContent = Math.floor(resources.industry);
+            document.getElementById('workers').textContent = workers.miner + workers.farmer + workers.scientist;
+            document.getElementById('turn').textContent = turn;
+            
+            if (resources.mining >= target) {
+                resources.mining = 0;
+                target += 50;
+                document.getElementById('objective').textContent = `Minerar ${target} recursos`;
+            }
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            
+            // Animar jugador
+            if (player) {
+                player.position.y = Math.abs(Math.sin(Date.now() * 0.003)) * 0.3 + 0.7;
+            }
+            
+            updateResources();
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        init();
+    </script>
+</body>
+</html>
