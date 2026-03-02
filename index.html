@@ -380,12 +380,10 @@
             document.getElementById('farming').textContent = Math.floor(resources.farming);
             document.getElementById('science').textContent = Math.floor(resources.science);
             document.getElementById('industry').textContent = Math.floor(resources.industry);
-            document.getElementById('workers').textContent:
-            document.getElementById('turn').textContent:
+            document.getElementById('workers').textContent = workers.miner + workers.farmer + workers.scientist;
+            document.getElementById('turn').textContent = turn;
             turn++;
         }
-
-        function updateUI() {
             document.getElementById('money').textContent = resources.money;
             document.getElementById('mining').textContent = Math.floor(resources.mining);
             document.getElementById('farming').textContent = Math.floor(resources.farming);
