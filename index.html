@@ -219,9 +219,18 @@
             
             // Eventos
             window.addEventListener('resize', onWindowResize, false);
-            document.getElementById('btn-miner').addEventListener('click', hireWorker('miner', 500));
-            document.getElementById('btn-farmer').addEventListener('click', hireWorker('farmer', 300));
-            document.getElementById('btn-science').addEventListener('click', hireWorker('scientist', 1000));
+            document.getElementById('btn-miner').addEventListener('click', function(e) {
+                e.preventDefault();
+                hireWorker('miner', 500);
+            });
+            document.getElementById('btn-farmer').addEventListener('click', function(e) {
+                e.preventDefault();
+                hireWorker('farmer', 300);
+            });
+            document.getElementById('btn-science').addEventListener('click', function(e) {
+                e.preventDefault();
+                hireWorker('scientist', 1000);
+            });
             
             // Game loop
             animate();
@@ -383,14 +392,6 @@
             document.getElementById('workers').textContent = workers.miner + workers.farmer + workers.scientist;
             document.getElementById('turn').textContent = turn;
             turn++;
-        }
-            document.getElementById('money').textContent = resources.money;
-            document.getElementById('mining').textContent = Math.floor(resources.mining);
-            document.getElementById('farming').textContent = Math.floor(resources.farming);
-            document.getElementById('science').textContent = Math.floor(resources.science);
-            document.getElementById('industry').textContent = Math.floor(resources.industry);
-            document.getElementById('workers').textContent = workers.miner + workers.farmer + workers.scientist;
-            document.getElementById('turn').textContent = turn;
             
             if (resources.mining >= target) {
                 resources.mining = 0;
